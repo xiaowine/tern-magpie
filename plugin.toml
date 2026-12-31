@@ -1,0 +1,11 @@
+schema = 1
+id = "tern-magpie"
+name = "Magpie"
+version = "0.1.0"
+description = "Show Magpie accounts, remaining quotas, balances and reset countdowns in the Tern sidebar."
+default_locale = "en"
+window = "window.luau"
+
+[ui.main]
+entry = "ui.luau"
+styles = ["ui.css"]

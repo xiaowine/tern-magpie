@@ -1,0 +1,51 @@
+[manifest]
+description = "Show Magpie accounts, remaining quotas, balances and reset countdowns in the Tern sidebar."
+
+[commands]
+settings = "Magpie Settings"
+toggle = "Magpie · Show or hide sidebar quotas"
+refresh = "Magpie · Refresh all quotas"
+
+[ui]
+settings = "Magpie Settings"
+accounts = "Accounts {selected}/{total}"
+select_all = "Select all"
+select_all_hint = "Show all accounts, including new ones"
+clear = "Clear"
+clear_hint = "Deselect all accounts"
+cancel = "Cancel"
+save = "Save"
+close = "Close"
+choose = "Choose accounts to display"
+refresh = "Refresh all quotas"
+refreshing = "Refreshing all quotas…"
+sidebar_hint = "Switch to the Rail layout or enable vertical tabs to see quotas in the sidebar."
+
+[quota]
+balance = "Balance"
+unnamed = "Quota"
+pending = "Pending"
+failed = "Read failed"
+stale = "Using last reading"
+missing = "No reading"
+
+[status]
+loading = "Loading…"
+empty = "No quota data"
+select = "Select accounts"
+timeout = "Gateway timeout"
+offline = "Gateway offline"
+rate_limit = "Refresh rate limited"
+gateway = "Gateway error {code}"
+invalid = "Invalid quota data"
+
+[notice]
+ui_error = "Magpie failed to load the interface"
+sidebar = "Magpie needs a sidebar"
+failed = "Magpie refresh failed"
+empty = "Magpie has no quota data"
+partial = "Magpie · Failed to read {failed} of {total}"
+retained = "Kept available readings"
+unchanged = "Magpie · No new readings"
+cooldown = "Refreshing again within 30 seconds may return cached data."
+updated = "Magpie · {count, plural, one {# quota updated} other {# quotas updated}}"

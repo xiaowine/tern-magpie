@@ -1,0 +1,46 @@
+size 1040 720
+layout rail
+tabs horizontal
+wait 1300
+expect-node "[data-slot='overlay.panel'] .mp.sidebar .mp-settings"
+shot rail-column
+ui-font-size 17
+click ".mp.sidebar .heading"
+expect-node "html:not(:has([data-slot='overlay.modal'])) .mp.sidebar .mp-refresh"
+shot rail-zoom
+ui-font-size
+size 760 420
+move 100 360
+wheel 0 -400
+wait 300
+shot short
+size 1040 720
+tabs vertical
+tabs autohide off
+wait 1300
+expect-node "#sidebar .mp.sidebar"
+shot rail
+tabs autohide on
+move 2 350
+wait 1300
+expect-node "#sidebar .mp.sidebar"
+shot rail-drawer
+tabs autohide off
+layout tiles
+wait 1300
+expect-node "#sidebar .mp.sidebar"
+shot tiles
+tabs horizontal
+wait 1300
+expect-node "html:not(:has(.mp.sidebar))"
+shot horizontal
+layout float
+wait 1300
+expect-node "html:not(:has(.mp))"
+layout rail
+wait 1300
+plugins run plugin.tern-magpie.toggle
+expect-node "html:not(:has(.mp))"
+shot rail-hidden
+plugins run plugin.tern-magpie.toggle
+expect-node "[data-slot='overlay.panel'] .mp.sidebar"

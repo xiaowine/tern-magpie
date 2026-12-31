@@ -1,0 +1,30 @@
+size 1000 720
+layout tiles
+tabs horizontal
+wait 1300
+plugins run plugin.tern-magpie.settings
+expect-node ".mp.settings .note.low"
+wait 1300
+shot no-sidebar
+click ".mp.settings .mp-close"
+layout rail
+wait 1300
+click ".mp.sidebar .mp-settings"
+expect-node ".mp.settings .choices"
+shot settings
+click ".mp-none"
+expect-node ".choices:not(:has(.mark))"
+click ".mp-save"
+expect-node ".mp.sidebar .note"
+shot empty
+plugins run reload_plugins
+wait 1300
+click ".mp.sidebar .mp-settings"
+expect-node ".choices:not(:has(.selected))"
+click ".mp-all"
+key Escape
+expect-node ".mp.sidebar .note"
+click ".mp.sidebar .mp-settings"
+click ".mp-all"
+click ".mp-save"
+expect-node "html:not(:has(.mp.settings)) .mp.sidebar .mp-settings"

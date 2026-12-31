@@ -1,0 +1,51 @@
+[manifest]
+description = "在 Tern 侧栏显示 Magpie 登录账号、剩余额度、余额与重置倒计时。"
+
+[commands]
+settings = "Magpie 设置"
+toggle = "Magpie · 显示或隐藏侧栏额度"
+refresh = "Magpie · 强制刷新全部额度"
+
+[ui]
+settings = "Magpie 设置"
+accounts = "侧栏账号 {selected}/{total}"
+select_all = "全选"
+select_all_hint = "显示全部账号，包括新账号"
+clear = "清空"
+clear_hint = "取消全部勾选"
+cancel = "取消"
+save = "保存"
+close = "关闭"
+choose = "设置显示账号"
+refresh = "强制刷新全部额度"
+refreshing = "正在刷新全部额度…"
+sidebar_hint = "切换到 Rail 布局或开启垂直标签后显示侧栏额度。"
+
+[quota]
+balance = "余额"
+unnamed = "额度"
+pending = "待更新"
+failed = "读取失败"
+stale = "刷新失败，显示上次读数"
+missing = "暂无读数"
+
+[status]
+loading = "读取中…"
+empty = "暂无额度记录"
+select = "请在设置中选择账号"
+timeout = "网关超时"
+offline = "网关离线"
+rate_limit = "刷新过于频繁，请稍后再试"
+gateway = "网关错误 {code}"
+invalid = "额度数据格式异常"
+
+[notice]
+ui_error = "Magpie 界面加载失败"
+sidebar = "Magpie 需要侧栏"
+failed = "Magpie 刷新失败"
+empty = "Magpie 暂无额度记录"
+partial = "Magpie · {failed} 项读取失败，共 {total} 项"
+retained = "已保留可用读数"
+unchanged = "Magpie 暂无新读数"
+cooldown = "30 秒内重复刷新可能沿用缓存"
+updated = "Magpie · {count} 项额度已更新"
