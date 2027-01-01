@@ -1,6 +1,8 @@
 local kit = tern.kit
 local view = kit.view()
 local el = kit.el
+local reorderMotion = {flip = 150}
+local dropped
 
 local function label(parent, key, text, class)
 	el(parent, key, "span", {text = text, class = class, title = text})
@@ -43,13 +45,32 @@ local function settings(panel, m)
 	button(bar, "all", text.select_all, "subtle", text.select_all_hint)
 	button(bar, "none", text.clear, "subtle", text.clear_hint)
 	if m.message then label(body, "message", m.message, "note meta") end
-	local list = el(body, "choices", "div", {class = "choices"})
+	local sortable = #m.choices > 1
+	local scrollTarget
+	local list = el(body, "choices", "div", {
+		class = "choices",
+		on = {drop = function(ui, ev)
+			dropped = ev.value:match("^([^\t]+)")
+			ui.send(ev.key, "drop", ev.value)
+		end},
+	})
 	for _, a in m.choices do
 		local id = "pick-" .. a.id
-		local group = el(list, a.id, "div", {class = "account-choice"})
+		local group = el(list, a.id, "div", {
+			class = "account-choice", motion = reorderMotion,
+			drag = if sortable then {payload = a.id, threshold = 5, axis = "y"} else nil,
+		})
+		if dropped == a.id then scrollTarget = group.key end
 		local name = if a.login then `{a.title} · {a.login}` else a.title
 		local hint = if #a.options == 1 then a.options[1].label else nil
-		choice(group, id, name, a.checked, hint)
+		local row = el(group, "row", "div", {class = "line account-row"})
+		choice(row, id, name, a.checked, hint)
+		if sortable then
+			local grip = el(row, "grip", "span", {
+				class = "icon grip", title = text.reorder, ["aria-label"] = text.reorder,
+			})
+			el(grip, "icon", "span", {icon = "grip", class = "glyph"})
+		end
 		if #a.options > 1 then
 			local options = el(group, "periods", "div", {class = "line periods"})
 			for _, option in a.options do
@@ -60,6 +81,8 @@ local function settings(panel, m)
 	local foot = el(panel, "foot", "div", {class = "line foot"})
 	button(foot, "close", text.cancel)
 	button(foot, "save", text.save, "primary")
+	dropped = nil
+	return scrollTarget
 end
 
 local function account(parent, i, row)
@@ -80,6 +103,7 @@ local function account(parent, i, row)
 end
 
 local function draw(ui, m)
+	local scrollTarget
 	view.render(ui, "", nil, function(root)
 		local class = "mp " .. m.kind .. (if m.offline then " offline" else "")
 		if m.kind == "sidebar" then
@@ -95,7 +119,7 @@ local function draw(ui, m)
 		if m.kind == "settings" then
 			label(head, "title", m.text.settings, "grow heading")
 			button(head, "close", nil, "icon", m.text.close, "x")
-			settings(panel, m)
+			scrollTarget = settings(panel, m)
 			return
 		end
 		el(head, "title", "span", {text = "Magpie", class = "heading"})
@@ -106,6 +130,7 @@ local function draw(ui, m)
 		if m.message then label(body, "message", m.message, if m.offline then "note low" else "note meta") end
 		for i, row in m.rows do account(body, i, row) end
 	end)
+	if scrollTarget then ui.scroll_into_view(scrollTarget, "nearest") end
 end
 
 return {mount = draw, update = draw, event = view.event}

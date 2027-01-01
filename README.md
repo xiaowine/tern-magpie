@@ -38,6 +38,7 @@ tern plugin install .
 ## Use the sidebar
 
 - **Choose what to show.** Click the gear, select accounts and quota periods, then click **Save**. **Select all** also includes accounts you add later.
+- **Reorder accounts.** Drag the handle on the right of an account to move it, then click **Save**. The order survives refreshes and restarts. New accounts appear at the end.
 - **Refresh quotas.** The sidebar reads Magpie’s cached data every 30 seconds. Click the refresh button to request an update for all accounts, including hidden ones. Magpie may reuse cached data within 30 seconds of a refresh.
 - **Show or hide the panel.** Press `Ctrl+Shift+P` (`⌘K` on macOS), search for `Magpie`, and choose **Magpie · Show or hide sidebar quotas**. Settings and refresh are available there too.
 

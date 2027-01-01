@@ -32,17 +32,23 @@ local providers = { codex = "Codex", claude = "Claude", deepseek = "DeepSeek", c
 function Quota.decode(body)
 	local response = tern.json.decode(body)
 	assert(type(response.data) == "table", "missing data")
-	local accounts, counts = {}, {}
+	local accounts, counts, occurrences = {}, {}, {}
 	for _, item in ipairs(response.data) do
 		local provider = item.provider or item.name or "Magpie"
 		counts[provider] = (counts[provider] or 0) + 1
 		-- Local accounts have a stable pin. Shared cards may only have a login or alias.
-		local identity = item.pin or `{provider}/{item.user or item.alias or counts[provider]}`
+		local login = if item.user and item.user ~= "" then item.user else nil
+		local alias = if item.alias and item.alias ~= "" then item.alias else nil
+		local identity = if item.pin and item.pin ~= "" then item.pin else `{provider}/{login or alias or counts[provider]}`
+		-- Shared cards can repeat a login. Keep every card addressable.
+		local occurrence = (occurrences[identity] or 0) + 1
+		occurrences[identity] = occurrence
+		if occurrence > 1 then identity ..= `\0{occurrence}` end
 		local account = {
-			provider = provider, index = counts[provider], alias = item.alias,
+			provider = provider, index = counts[provider], alias = alias,
 			balance = if item.balance ~= nil and item.balance ~= "" then tostring(item.balance) else nil,
 			key = tern.sha256(identity), windows = {},
-			login = if item.user and item.user ~= "" then item.user else nil,
+			login = login,
 			readAt = item.readAt,
 			issue = if item.error and item.error ~= "" then t("quota.failed")
 				elseif item.readError and item.readError ~= "" then t("quota.stale") else nil,
@@ -65,7 +71,7 @@ function Quota.decode(body)
 	end
 	for _, account in ipairs(accounts) do
 		local label = account.alias
-		if not label or label == "" then
+		if not label then
 			label = if not account.login and counts[account.provider] > 1 then `#{account.index}` else ""
 		end
 		local provider = providers[account.provider] or account.provider
@@ -76,10 +82,12 @@ end
 
 -- A missing filter follows all accounts. Each selected account is either
 -- fully visible (true) or limited to the named periods and balance.
-function Quota.rows(accounts, selected, now)
+function Quota.rows(accounts, order, selected, now)
 	local rows = {}
-	for _, account in ipairs(accounts) do
-		local selection = not selected or selected[account.key]
+	for _, key in ipairs(order) do
+		local account = accounts[key]
+		if not account then continue end
+		local selection = not selected or selected[key]
 		if not selection then continue end
 		local all = selection == true
 		local row = {

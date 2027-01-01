@@ -4,7 +4,7 @@ local quota = require("./quota")
 
 -- Format in the window VM so the UI and palette use the same system locale.
 local settingsText = {}
-for _, key in {"settings", "sidebar_hint", "select_all", "select_all_hint", "clear", "clear_hint", "close", "cancel", "save"} do
+for _, key in {"settings", "sidebar_hint", "select_all", "select_all_hint", "clear", "clear_hint", "reorder", "close", "cancel", "save"} do
 	settingsText[key] = t("ui." .. key)
 end
 
@@ -27,10 +27,11 @@ for units = 3, 32 do
 end
 tern.css("rail", table.concat(rules, "\n"))
 
-local function loadSelection()
+local function loadSettings()
 	local settings = tern.kv.get("settings") or {}
+	settings.order = settings.order or {}
 	-- Earlier versions stored the displayed Chinese labels for these two options.
-	if not settings.selected then return nil end
+	if not settings.selected then return settings end
 	local legacy = {["余额"] = "balance", ["额度"] = "quota"}
 	local changed = false
 	for _, periods in settings.selected do
@@ -44,10 +45,10 @@ local function loadSelection()
 		end
 	end
 	if changed then tern.kv.set("settings", settings) end
-	return settings.selected
+	return settings
 end
 
-local selected = loadSelection()
+local settings = loadSettings()
 local sidebar, current, draft
 local hidden = false
 local accounts = {}
@@ -67,12 +68,12 @@ end
 local function statusMessage()
 	if failure then return failure end
 	if not fetched then return t("status.loading") end
-	if #accounts == 0 then return t("status.empty") end
+	if not next(accounts) then return t("status.empty") end
 	return nil
 end
 
 local function sidebarModel()
-	local rows = quota.rows(accounts, selected, os.time())
+	local rows = quota.rows(accounts, settings.order, settings.selected, os.time())
 	return {
 		kind = "sidebar", rows = rows, offline = failure ~= nil,
 		message = statusMessage() or (if #rows == 0 then t("status.select") else nil),
@@ -101,7 +102,9 @@ end
 
 local function settingsModel()
 	local choices, count = {}, 0
-	for _, a in accounts do
+	for _, key in ipairs(draft.order) do
+		local a = accounts[key]
+		if not a then continue end
 		local options, checked = periodChoices(a)
 		if checked then count += 1 end
 		table.insert(choices, {
@@ -148,7 +151,12 @@ end
 
 local function showSettings()
 	if draft then return end
-	draft = {selected = if selected then table.clone(selected) else nil}
+	draft = {
+		selected = if settings.selected then table.clone(settings.selected) else nil,
+		order = {},
+	}
+	-- Arrays read from tern.kv have a protected metatable and cannot be cloned.
+	for i, key in ipairs(settings.order) do draft.order[i] = key end
 	mount("settings", "overlay.modal", settingsModel())
 end
 
@@ -161,15 +169,15 @@ end
 
 local function reportRefresh(cx, previous)
 	if failure then cx:toast("warning", t("notice.failed"), failure); return end
-	if #accounts == 0 then cx:toast("info", t("notice.empty")); return end
-	local reads, failed, updated = {}, 0, 0
-	for _, a in previous do reads[a.key] = a.readAt end
-	for _, a in accounts do
+	if not next(accounts) then cx:toast("info", t("notice.empty")); return end
+	local total, failed, updated = 0, 0, 0
+	for key, a in accounts do
+		total += 1
 		if a.issue then failed += 1
-		elseif a.readAt and a.readAt ~= reads[a.key] then updated += 1 end
+		elseif a.readAt and (not previous[key] or a.readAt ~= previous[key].readAt) then updated += 1 end
 	end
 	if failed > 0 then
-		cx:toast("warning", t("notice.partial", {failed = failed, total = #accounts}), t("notice.retained"))
+		cx:toast("warning", t("notice.partial", {failed = failed, total = total}), t("notice.retained"))
 	elseif updated == 0 then
 		cx:toast("info", t("notice.unchanged"), t("notice.cooldown"))
 	else
@@ -177,12 +185,30 @@ local function reportRefresh(cx, previous)
 	end
 end
 
+-- Keep slots for accounts missing from a partial gateway response.
+local function appendNew(order, data)
+	local known = {}
+	for _, key in ipairs(order) do known[key] = true end
+	local before = #order
+	for _, a in ipairs(data) do
+		if not known[a.key] then
+			table.insert(order, a.key)
+			known[a.key] = true
+		end
+	end
+	return #order ~= before
+end
+
 local function finish(cx, data, err)
 	local manual = loading == "force"
 	local previous = accounts
 	loading, lastRequest, failure = nil, tern.now(), err
 	if data then
-		accounts, fetched = data, os.date("%H:%M")
+		settings = loadSettings()
+		if appendNew(settings.order, data) then tern.kv.set("settings", settings) end
+		if draft then appendNew(draft.order, data) end
+		accounts, fetched = {}, os.date("%H:%M")
+		for _, a in ipairs(data) do accounts[a.key] = a end
 	end
 	if manual then reportRefresh(cx, previous) end
 	redraw()
@@ -220,30 +246,49 @@ local function toggle(cx)
 	redraw()
 end
 
+local function moveAccount(value)
+	-- Tern reports the payload, zero-based insertion slot and next sibling key.
+	local key, slot = value:match("^([^\t]+)\t(%d+)\t")
+	if not slot then return end
+	local order, positions = draft.order, {}
+	local from, to = nil, tonumber(slot) + 1
+	-- Only shift visible rows. Missing accounts keep their saved slots.
+	for i, id in ipairs(order) do
+		if accounts[id] then
+			table.insert(positions, i)
+			if id == key then from = #positions end
+		end
+	end
+	if not from or not positions[to] or from == to then return end
+	local step = if from < to then 1 else -1
+	for i = from, to - step, step do
+		order[positions[i]] = order[positions[i + step]]
+	end
+	order[positions[to]] = key
+end
+
 local function toggleSelection(key, period)
+	local account = accounts[key]
+	if not account then return end
 	if not draft.selected then
 		draft.selected = {}
-		for _, a in accounts do draft.selected[a.key] = true end
+		for id in accounts do draft.selected[id] = true end
 	end
-	for _, a in accounts do
-		if a.key ~= key then continue end
-		local options, checked = periodChoices(a)
-		if not period then
-			draft.selected[key] = if checked == true then nil else true
-			return
-		end
-		-- Replace the nested set so cancelling never changes the saved selection.
-		local picked, count = {}, 0
-		for _, option in options do
-			if option.id == period then option.checked = not option.checked end
-			if option.checked then
-				picked[option.id] = true
-				count += 1
-			end
-		end
-		draft.selected[key] = if count == 0 then nil elseif count == #options then true else picked
+	local options, checked = periodChoices(account)
+	if not period then
+		draft.selected[key] = if checked == true then nil else true
 		return
 	end
+	-- Replace the nested set so cancelling never changes the saved selection.
+	local picked, count = {}, 0
+	for _, option in options do
+		if option.id == period then option.checked = not option.checked end
+		if option.checked then
+			picked[option.id] = true
+			count += 1
+		end
+	end
+	draft.selected[key] = if count == 0 then nil elseif count == #options then true else picked
 end
 
 event = function(ev)
@@ -254,12 +299,13 @@ event = function(ev)
 	elseif draft then
 		if action == "save" then
 			tern.kv.set("settings", draft)
-			selected, hidden = draft.selected, false
+			settings, hidden = draft, false
 			closeSettings()
 			redraw()
 			return
 		elseif action == "all" then draft.selected = nil
 		elseif action == "none" then draft.selected = {}
+		elseif ev.ev == "drop" then moveAccount(action)
 		elseif action:sub(1, 5) == "pick-" then
 			local key, period = action:match("^pick%-([^:]+):?(.*)$")
 			toggleSelection(key, if period == "" then nil else period)
